@@ -19,17 +19,27 @@ This project does not read or modify game memory, inject into a game process, by
 python app/main.py
 ```
 
-## Build
-Run `BUILD_EXE_WINDOWS.bat` on Windows. The script creates a PyInstaller one-folder build in `dist/UNIKEY-Versionold/`.
+## Build locally
+Run `BUILD_EXE_WINDOWS.bat` on Windows. The script creates `dist/UNIKEY-Setup.exe`.
 
-## Releases and updates
-Publish a GitHub Release with:
-- `UNIKEY-Setup.exe` (installer or replacement package)
-- `UNIKEY-Setup.exe.sha256` containing the SHA-256 hex digest of that exact file
+## Automated Windows releases
+The repository now includes GitHub Actions workflows:
+- `.github/workflows/ci.yml` validates Python syntax on pushes to `main` and pull requests.
+- `.github/workflows/release.yml` builds the Windows executable when a version tag matching `v*` is pushed, then publishes a GitHub Release.
 
-The app checks the latest release at startup. A downloaded update is verified and saved locally; the user must close the app and run the installer manually. Do not publish unsigned or untrusted binaries.
+To publish the first release, create and push a tag such as:
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The release workflow attaches:
+- `UNIKEY-Setup.exe`
+- `UNIKEY-Setup.exe.sha256`
+
+The app checks the latest release at startup. A downloaded update is verified and saved locally; the user must close the app and run the downloaded executable manually. SHA-256 detects file corruption or mismatch against the published checksum; it does not independently prove who published the release.
 
 For a private repository, set `UNIKEY_GITHUB_TOKEN` in the user's environment. Never hard-code a personal access token in source code or the executable. A public repository does not need a token.
 
 ## Configuration
-The repository is currently configured in `app/updater.py`. Change `GITHUB_OWNER` and `GITHUB_REPO` only if the repository is renamed.
+The repository is configured in `app/updater.py`. Change `GITHUB_OWNER` and `GITHUB_REPO` only if the repository is renamed.

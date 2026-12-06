@@ -28,6 +28,12 @@ class EspDataTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             filter_dinos_within_radius([], (0, 0, 0), -1)
 
+    def test_rejects_non_finite_origin_and_radius(self) -> None:
+        with self.assertRaises(ValueError):
+            filter_dinos_within_radius([], (0, float("nan"), 0))
+        with self.assertRaises(ValueError):
+            filter_dinos_within_radius([], (0, 0, 0), float("inf"))
+
     def test_loads_authorized_json_feed(self) -> None:
         payload = {
             "origin": {"x": 0, "y": 0, "z": 0},
@@ -46,6 +52,18 @@ class EspDataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "bad.json"
             path.write_text('{"dinos":[]}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_dino_feed(path)
+
+    def test_rejects_non_finite_dino_coordinates(self) -> None:
+        payload = {
+            "origin": {"x": 0, "y": 0, "z": 0},
+            "dinos": [{"name": "Bad", "species": "Unknown",
+                       "x": float("nan"), "y": 0, "z": 0}],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bad-coordinate.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_dino_feed(path)
 

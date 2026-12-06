@@ -1,302 +1,206 @@
 from __future__ import annotations
 
-import json
-import math
 import threading
 import tkinter as tk
-from pathlib import Path
 from tkinter import messagebox, ttk
 
-from updater import (
-    CURRENT_VERSION,
-    UpdateError,
-    check_latest_release,
-    download_verified_update,
-)
+from game import launch_the_isle, open_evrima_server_browser
+from settings import load_settings, save_settings
+from updater import CURRENT_VERSION, UpdateError, check_latest_release, download_verified_update
 
-BG = "#101114"
-PANEL = "#1a1c21"
-FIELD = "#24272e"
-RED = "#e12d39"
-TEXT = "#f4f4f5"
-MUTED = "#a1a1aa"
-DATA_DIR = Path.home() / "AppData" / "Roaming" / "UNIKEY-Versionold"
-DATA_FILE = DATA_DIR / "notes.json"
+BG, PANEL, FIELD = "#101114", "#1a1c21", "#24272e"
+RED, TEXT, MUTED = "#e12d39", "#f4f4f5", "#a1a1aa"
 
 
 class UnikeyApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("UNIKEY Versionold")
-        self.geometry("980x660")
-        self.minsize(820, 560)
+        self.title("UNIKEY | The Isle Evrima Companion")
+        self.geometry("1040x720")
+        self.minsize(900, 620)
         self.configure(bg=BG)
-        self.note_widgets: dict[str, tk.Text] = {}
+        self.settings = load_settings()
         self._style()
         self._build()
-        self._load_notes()
-        self.protocol("WM_DELETE_WINDOW", self._close)
-        self.after(700, self.check_updates_on_startup)
+        self.after(900, self.check_updates)
 
     def _style(self) -> None:
         style = ttk.Style(self)
         style.theme_use("clam")
         style.configure("TNotebook", background=BG, borderwidth=0)
-        style.configure(
-            "TNotebook.Tab", background=PANEL, foreground=MUTED,
-            padding=(20, 12), font=("Segoe UI", 10, "bold")
-        )
-        style.map(
-            "TNotebook.Tab",
-            background=[("selected", RED)],
-            foreground=[("selected", TEXT)],
-        )
-        style.configure(
-            "TButton", background=RED, foreground=TEXT,
-            padding=(14, 9), borderwidth=0, font=("Segoe UI", 9, "bold")
-        )
+        style.configure("TNotebook.Tab", background=PANEL, foreground=MUTED,
+                        padding=(18, 11), font=("Segoe UI", 10, "bold"))
+        style.map("TNotebook.Tab", background=[("selected", RED)],
+                  foreground=[("selected", TEXT)])
+        style.configure("TButton", background=RED, foreground=TEXT, padding=(13, 9),
+                        borderwidth=0, font=("Segoe UI", 9, "bold"))
         style.map("TButton", background=[("active", "#b9212b")])
+        style.configure("TCheckbutton", background=PANEL, foreground=TEXT)
         style.configure("TEntry", fieldbackground=FIELD, foreground=TEXT)
 
     def _build(self) -> None:
         header = tk.Frame(self, bg=BG)
-        header.pack(fill="x", padx=28, pady=(24, 10))
-        tk.Label(
-            header, text="UNIKEY", bg=BG, fg=RED,
-            font=("Segoe UI", 29, "bold")
-        ).pack(side="left")
-        tk.Label(
-            header, text=f"VERSIONOLD  /  {CURRENT_VERSION}",
-            bg=BG, fg=MUTED, font=("Segoe UI", 10, "bold")
-        ).pack(side="left", padx=16, pady=(13, 0))
+        header.pack(fill="x", padx=28, pady=(22, 12))
+        tk.Label(header, text="UNIKEY", bg=BG, fg=RED,
+                 font=("Segoe UI", 30, "bold")).pack(side="left")
+        tk.Label(header, text="THE ISLE / EVRIMA COMPANION",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 10, "bold")).pack(
+                     side="left", padx=16, pady=(14, 0))
         self.status = tk.StringVar(value="Ready")
-        tk.Label(
-            header, textvariable=self.status, bg=BG, fg=MUTED,
-            font=("Segoe UI", 9)
-        ).pack(side="right", pady=(13, 0))
+        tk.Label(header, textvariable=self.status, bg=BG, fg=MUTED,
+                 font=("Segoe UI", 9)).pack(side="right", pady=(14, 0))
 
-        tabs = ttk.Notebook(self)
-        tabs.pack(fill="both", expand=True, padx=28, pady=(8, 18))
-        for key, label, title in (
-            ("players", "PLAYER NOTES", "Player information"),
-            ("creatures", "CREATURE NOTES", "Creature information"),
+        notebook = ttk.Notebook(self)
+        notebook.pack(fill="both", expand=True, padx=28, pady=(4, 18))
+        for title, builder in (
+            ("DASHBOARD", self._dashboard),
+            ("SERVERS", self._servers),
+            ("DINO FIELD GUIDE", self._field_guide),
+            ("SETTINGS", self._settings),
+            ("UPDATES", self._updates),
         ):
-            panel = tk.Frame(tabs, bg=PANEL)
-            tabs.add(panel, text=label)
-            self._notes_tab(panel, key, title)
+            page = tk.Frame(notebook, bg=PANEL)
+            notebook.add(page, text=title)
+            builder(page)
 
-        distance = tk.Frame(tabs, bg=PANEL)
-        tabs.add(distance, text="DISTANCE")
-        self._distance_tab(distance)
+        tk.Label(self, text="Standalone companion • no game-process access or anti-cheat modification",
+                 bg=BG, fg="#686b74", font=("Segoe UI", 8, "bold")).pack(
+                     anchor="w", padx=30, pady=(0, 14))
 
-        updates = tk.Frame(tabs, bg=PANEL)
-        tabs.add(updates, text="UPDATES")
-        self._updates_tab(updates)
+    def _heading(self, parent: tk.Frame, title: str, subtitle: str) -> None:
+        tk.Label(parent, text=title, bg=PANEL, fg=TEXT,
+                 font=("Segoe UI", 19, "bold")).pack(anchor="w", padx=26, pady=(25, 5))
+        tk.Label(parent, text=subtitle, bg=PANEL, fg=MUTED,
+                 font=("Segoe UI", 9), wraplength=900, justify="left").pack(
+                     anchor="w", padx=26, pady=(0, 18))
 
-        footer = tk.Frame(self, bg=BG)
-        footer.pack(fill="x", padx=30, pady=(0, 14))
-        tk.Label(
-            footer,
-            text="OFFLINE NOTES  •  MANUAL COORDINATES  •  NO GAME PROCESS ACCESS",
-            bg=BG, fg="#686b74", font=("Segoe UI", 8, "bold")
-        ).pack(side="left")
-        tk.Label(
-            footer, text="Windows 10 / 11", bg=BG, fg="#686b74",
-            font=("Segoe UI", 8)
-        ).pack(side="right")
+    def _dashboard(self, page: tk.Frame) -> None:
+        self._heading(page, "Welcome to UNIKEY",
+                      "A desktop companion for The Isle: Evrima. Launch the game, open its live server browser, and keep your own play settings in one place.")
+        cards = tk.Frame(page, bg=PANEL)
+        cards.pack(fill="x", padx=26, pady=6)
+        self._metric(cards, "GAME", "The Isle · Steam App 376210", 0)
+        self._metric(cards, "BUILD", f"UNIKEY {CURRENT_VERSION}", 1)
+        self._metric(cards, "MODE", "Evrima", 2)
+        ttk.Button(page, text="LAUNCH THE ISLE", command=self._launch).pack(
+            anchor="w", padx=26, pady=(24, 10))
+        ttk.Button(page, text="OPEN SERVER BROWSER GUIDE",
+                   command=open_evrima_server_browser).pack(anchor="w", padx=26)
 
-    def _notes_tab(self, parent: tk.Frame, key: str, title: str) -> None:
-        tk.Label(
-            parent, text=title, bg=PANEL, fg=TEXT,
-            font=("Segoe UI", 17, "bold")
-        ).pack(anchor="w", padx=26, pady=(25, 8))
-        tk.Label(
-            parent, text="Add notes below. They are saved locally when you close the app.",
-            bg=PANEL, fg=MUTED, font=("Segoe UI", 9)
-        ).pack(anchor="w", padx=26, pady=(0, 14))
-        editor = tk.Text(
-            parent, bg=FIELD, fg=TEXT, insertbackground=TEXT,
-            selectbackground=RED, relief="flat", wrap="word",
-            font=("Segoe UI", 10), padx=12, pady=12, undo=True
+    def _metric(self, parent: tk.Frame, label: str, value: str, column: int) -> None:
+        card = tk.Frame(parent, bg=FIELD, padx=16, pady=15)
+        card.grid(row=0, column=column, sticky="ew", padx=(0 if column == 0 else 10, 0))
+        parent.grid_columnconfigure(column, weight=1)
+        tk.Label(card, text=label, bg=FIELD, fg=MUTED,
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w")
+        tk.Label(card, text=value, bg=FIELD, fg=TEXT,
+                 font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(5, 0))
+
+    def _servers(self, page: tk.Frame) -> None:
+        self._heading(page, "Evrima Server Access",
+                      "The in-game server browser is the authoritative live directory. UNIKEY opens the supported game/browser flow instead of relying on undocumented endpoints or fabricated server data.")
+        ttk.Button(page, text="LAUNCH GAME", command=self._launch).pack(
+            anchor="w", padx=26, pady=(0, 10))
+        ttk.Button(page, text="OPEN SERVER BROWSER HELP",
+                   command=open_evrima_server_browser).pack(anchor="w", padx=26)
+        tk.Label(page, text="How to find a server", bg=PANEL, fg=TEXT,
+                 font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=26, pady=(28, 8))
+        steps = ("1. Start The Isle from Steam and choose the Evrima branch.\n"
+                 "2. Open the in-game server browser.\n"
+                 "3. Choose Official or Unofficial, then search by server name.\n"
+                 "4. Join from the game's own server list.")
+        tk.Label(page, text=steps, bg=FIELD, fg=TEXT, justify="left",
+                 padx=16, pady=16, font=("Segoe UI", 10)).pack(
+                     fill="x", padx=26)
+        tk.Label(page, text="A third-party list is not guaranteed to include every EOS-backed session.",
+                 bg=PANEL, fg=MUTED, wraplength=850, font=("Segoe UI", 9)).pack(
+                     anchor="w", padx=26, pady=14)
+
+    def _field_guide(self, page: tk.Frame) -> None:
+        self._heading(page, "Dino Field Guide",
+                      "Quick reference notes for planning encounters. This is a static companion reference, not a live ESP overlay and does not read game memory.")
+        columns = ("Dinosaur", "Role", "Field note")
+        rows = (
+            ("Tyrannosaurus", "Apex carnivore", "Powerful head-on threat; manage stamina and positioning."),
+            ("Deinosuchus", "Ambush predator", "Treat water edges and river crossings with caution."),
+            ("Stegosaurus", "Defensive herbivore", "Keep clear of the tail and avoid predictable approaches."),
+            ("Tenontosaurus", "Defensive herbivore", "Watch its counterattack range and stamina."),
+            ("Pteranodon", "Aerial scout", "Use terrain and cover when moving through exposed areas."),
         )
-        editor.pack(fill="both", expand=True, padx=26, pady=(0, 20))
-        self.note_widgets[key] = editor
+        table = ttk.Treeview(page, columns=columns, show="headings", height=10)
+        for col, width in zip(columns, (190, 170, 520)):
+            table.heading(col, text=col)
+            table.column(col, width=width, anchor="w")
+        for row in rows:
+            table.insert("", "end", values=row)
+        table.pack(fill="both", expand=True, padx=26, pady=(0, 24))
 
-    def _load_notes(self) -> None:
+    def _settings(self, page: tk.Frame) -> None:
+        self._heading(page, "Companion Settings",
+                      "Settings are stored locally in your Windows user profile.")
+        self.launch_var = tk.BooleanVar(value=self.settings.get("confirm_launch", True))
+        ttk.Checkbutton(page, text="Ask before launching The Isle",
+                        variable=self.launch_var).pack(anchor="w", padx=28, pady=8)
+        ttk.Button(page, text="SAVE SETTINGS", command=self._save_settings).pack(
+            anchor="w", padx=26, pady=18)
+        tk.Label(page, text="No process injection, memory scanning, automated attacks, or anti-cheat bypass.",
+                 bg=PANEL, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w", padx=28)
+
+    def _save_settings(self) -> None:
+        self.settings["confirm_launch"] = bool(self.launch_var.get())
+        save_settings(self.settings)
+        messagebox.showinfo("Settings", "Settings saved.")
+
+    def _launch(self) -> None:
+        if self.settings.get("confirm_launch", True) and not messagebox.askyesno(
+                "Launch The Isle", "Open The Isle through Steam?"):
+            return
         try:
-            data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-            if not isinstance(data, dict):
-                return
-            for key, widget in self.note_widgets.items():
-                value = data.get(key, "")
-                if isinstance(value, str):
-                    widget.insert("1.0", value)
-        except FileNotFoundError:
-            pass
-        except (OSError, json.JSONDecodeError):
-            self.status.set("Could not load previous notes")
+            launch_the_isle()
+            self.status.set("Steam launch requested")
+        except RuntimeError as exc:
+            messagebox.showerror("Launch failed", str(exc))
 
-    def _save_notes(self) -> None:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        data = {
-            key: widget.get("1.0", "end-1c")
-            for key, widget in self.note_widgets.items()
-        }
-        temporary = DATA_FILE.with_suffix(".tmp")
-        temporary.write_text(
-            json.dumps(data, ensure_ascii=False, indent=2),
-            encoding="utf-8"
-        )
-        temporary.replace(DATA_FILE)
+    def _updates(self, page: tk.Frame) -> None:
+        self._heading(page, "Update Center",
+                      "Checks the configured private GitHub repository for a published release.")
+        self.update_text = tk.StringVar(value=f"Installed version: {CURRENT_VERSION}\nWaiting for update check…")
+        tk.Label(page, textvariable=self.update_text, bg=FIELD, fg=TEXT,
+                 justify="left", anchor="nw", padx=16, pady=16,
+                 wraplength=850, font=("Segoe UI", 10)).pack(fill="x", padx=26)
+        self.update_button = ttk.Button(page, text="CHECK FOR UPDATES", command=self.check_updates)
+        self.update_button.pack(anchor="w", padx=26, pady=16)
 
-    def _close(self) -> None:
-        try:
-            self._save_notes()
-        except OSError as exc:
-            if not messagebox.askyesno(
-                "Save failed",
-                f"Could not save notes: {exc}\nClose without saving?"
-            ):
-                return
-        self.destroy()
-
-    def _distance_tab(self, parent: tk.Frame) -> None:
-        tk.Label(
-            parent, text="Distance calculator", bg=PANEL, fg=TEXT,
-            font=("Segoe UI", 17, "bold")
-        ).pack(anchor="w", padx=26, pady=(25, 8))
-        tk.Label(
-            parent, text="Enter two coordinate points. Distance is calculated in the same units.",
-            bg=PANEL, fg=MUTED, font=("Segoe UI", 9)
-        ).pack(anchor="w", padx=26, pady=(0, 22))
-        fields = tk.Frame(parent, bg=PANEL)
-        fields.pack(anchor="w", padx=26)
-        entries: list[tk.Entry] = []
-        for label in ("X1", "Y1", "X2", "Y2"):
-            group = tk.Frame(fields, bg=PANEL)
-            group.pack(side="left", padx=(0, 14))
-            tk.Label(
-                group, text=label, bg=PANEL, fg=MUTED,
-                font=("Segoe UI", 9, "bold")
-            ).pack(anchor="w", pady=(0, 6))
-            entry = tk.Entry(
-                group, width=13, bg=FIELD, fg=TEXT,
-                insertbackground=TEXT, relief="flat",
-                font=("Segoe UI", 11)
-            )
-            entry.pack(ipady=9, padx=1)
-            entries.append(entry)
-
-        result = tk.StringVar(value="—")
-        tk.Label(
-            parent, text="RESULT", bg=PANEL, fg=MUTED,
-            font=("Segoe UI", 9, "bold")
-        ).pack(anchor="w", padx=26, pady=(34, 4))
-        tk.Label(
-            parent, textvariable=result, bg=PANEL, fg=RED,
-            font=("Segoe UI", 25, "bold")
-        ).pack(anchor="w", padx=26, pady=(0, 18))
-
-        def calculate() -> None:
-            try:
-                x1, y1, x2, y2 = (float(item.get().strip()) for item in entries)
-                if not all(math.isfinite(v) for v in (x1, y1, x2, y2)):
-                    raise ValueError
-                result.set(f"{math.hypot(x2 - x1, y2 - y1):,.2f} units")
-            except ValueError:
-                messagebox.showerror(
-                    "Invalid coordinates",
-                    "Please enter four finite numeric coordinate values."
-                )
-
-        ttk.Button(parent, text="CALCULATE DISTANCE", command=calculate).pack(
-            anchor="w", padx=26
-        )
-
-    def _updates_tab(self, parent: tk.Frame) -> None:
-        tk.Label(
-            parent, text="Update Center", bg=PANEL, fg=TEXT,
-            font=("Segoe UI", 17, "bold")
-        ).pack(anchor="w", padx=26, pady=(25, 8))
-        tk.Label(
-            parent, text="Checks the configured GitHub repository for a newer release.",
-            bg=PANEL, fg=MUTED, font=("Segoe UI", 9)
-        ).pack(anchor="w", padx=26, pady=(0, 18))
-        self.update_info = tk.StringVar(
-            value=f"Installed version: {CURRENT_VERSION}\nStatus: Waiting for check"
-        )
-        tk.Label(
-            parent, textvariable=self.update_info, bg=FIELD, fg=TEXT,
-            justify="left", anchor="nw", padx=14, pady=14,
-            font=("Segoe UI", 10), wraplength=760
-        ).pack(fill="x", padx=26, pady=(0, 14))
-        self.update_button = ttk.Button(
-            parent, text="CHECK FOR UPDATES", command=self.check_updates_on_startup
-        )
-        self.update_button.pack(anchor="w", padx=26)
-
-    def check_updates_on_startup(self) -> None:
-        self.status.set("Checking GitHub Releases…")
+    def check_updates(self) -> None:
         self.update_button.configure(state="disabled")
-        threading.Thread(target=self._check_worker, daemon=True).start()
+        threading.Thread(target=self._update_worker, daemon=True).start()
 
-    def _check_worker(self) -> None:
+    def _update_worker(self) -> None:
         try:
             release = check_latest_release()
-            self.after(0, self._show_update_result, release, None)
+            self.after(0, self._update_result, release, None)
         except UpdateError as exc:
-            self.after(0, self._show_update_result, None, str(exc))
+            self.after(0, self._update_result, None, str(exc))
 
-    def _show_update_result(self, release: dict | None, error: str | None) -> None:
+    def _update_result(self, release: dict | None, error: str | None) -> None:
         self.update_button.configure(state="normal")
         if error:
-            self.status.set("Update check unavailable")
-            self.update_info.set(
-                f"Installed version: {CURRENT_VERSION}\nStatus: {error}"
-            )
+            self.update_text.set(f"Installed version: {CURRENT_VERSION}\nUpdate check unavailable: {error}")
             return
         if not release:
-            self.status.set("Up to date")
-            self.update_info.set(
-                f"Installed version: {CURRENT_VERSION}\n"
-                "Status: You are using the latest published version."
-            )
+            self.update_text.set(f"Installed version: {CURRENT_VERSION}\nYou are up to date.")
             return
-        self.status.set(f"Update available: {release['version']}")
-        self.update_info.set(
-            f"Installed version: {CURRENT_VERSION}\n"
-            f"Latest version: {release['version']}\n\n"
-            f"{release['notes'][:1600]}"
-        )
-        if messagebox.askyesno(
-            "Update available",
-            f"Version {release['version']} is available. Download and verify it now?"
-        ):
-            self.status.set("Downloading and verifying update…")
-            self.update_button.configure(state="disabled")
-            threading.Thread(
-                target=self._download_worker, args=(release,), daemon=True
-            ).start()
+        self.update_text.set(f"Installed: {CURRENT_VERSION}\nAvailable: {release['version']}\n\n{release['notes'][:1200]}")
+        if messagebox.askyesno("Update available", f"Download version {release['version']}?"):
+            threading.Thread(target=self._download_worker, args=(release,), daemon=True).start()
 
     def _download_worker(self, release: dict) -> None:
         try:
             path = download_verified_update(release)
-            self.after(0, self._download_complete, str(path), None)
+            self.after(0, lambda: messagebox.showinfo(
+                "Update ready", f"Verified installer saved to:\n{path}\nRun it manually after closing UNIKEY."))
         except UpdateError as exc:
-            self.after(0, self._download_complete, None, str(exc))
-
-    def _download_complete(self, path: str | None, error: str | None) -> None:
-        self.update_button.configure(state="normal")
-        if error:
-            self.status.set("Update failed")
-            messagebox.showerror("Update failed", error)
-            return
-        self.status.set("Update downloaded and SHA-256 verified")
-        messagebox.showinfo(
-            "Update ready",
-            f"Verified update saved to:\n{path}\n\n"
-            "Close UNIKEY and run the downloaded executable manually."
-        )
+            self.after(0, lambda: messagebox.showerror("Update failed", str(exc)))
 
 
 if __name__ == "__main__":

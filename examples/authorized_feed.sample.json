@@ -1,0 +1,30 @@
+{
+  "origin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "dinos": [
+    {
+      "name": "Demo One",
+      "species": "Stegosaurus",
+      "x": 120,
+      "y": 0,
+      "z": 80
+    },
+    {
+      "name": "Demo Two",
+      "species": "Tenontosaurus",
+      "x": -260,
+      "y": 0,
+      "z": 140
+    },
+    {
+      "name": "Demo Three",
+      "species": "Deinosuchus",
+      "x": 650,
+      "y": 0,
+      "z": 0
+    }
+  ]
+}

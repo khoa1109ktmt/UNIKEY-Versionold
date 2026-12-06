@@ -2,7 +2,7 @@ name: Python validation
 
 on:
   push:
-    branches: [ "main", "rebuild/**" ]
+    branches: [ "main", "rebuild/**", "feature/esp-data-prototype" ]
   pull_request:
     branches: [ "main" ]
 

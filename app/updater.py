@@ -1,7 +1,7 @@
 """GitHub Releases updater with SHA-256 verification.
 
-Updates are downloaded to the user's Downloads folder. The app does not
-silently execute or replace itself; the user launches the verified installer.
+For a private repository, users must provide their own read-only GitHub token
+through UNIKEY_GITHUB_TOKEN. Never embed a token in the application.
 """
 from __future__ import annotations
 
@@ -12,25 +12,25 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 GITHUB_OWNER = "khoa1109ktmt"
 GITHUB_REPO = "UNIKEY-Versionold"
 CURRENT_VERSION = "1.0.0"
 ASSET_NAME = "UNIKEY-Setup.exe"
-TIMEOUT_SECONDS = 20
+TIMEOUT_SECONDS = 30
 
 
 class UpdateError(RuntimeError):
     """Raised when release metadata or update verification fails."""
 
 
-def _headers() -> dict[str, str]:
+def _headers(accept: str = "application/vnd.github+json") -> dict[str, str]:
     headers = {
-        "Accept": "application/vnd.github+json",
+        "Accept": accept,
         "User-Agent": "UNIKEY-Versionold-Updater",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    # Optional for private repositories. Keep tokens outside source code.
     token = os.environ.get("UNIKEY_GITHUB_TOKEN", "").strip()
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -38,7 +38,7 @@ def _headers() -> dict[str, str]:
 
 
 def _version_tuple(value: str) -> tuple[int, ...]:
-    match = re.match(r"^v?(\d+(?:\.\d+){1,3})", value.strip())
+    match = re.match(r"^v?(\d+(?:\.\d+){1,3})$", value.strip())
     if not match:
         raise UpdateError(f"Invalid version string: {value}")
     return tuple(int(part) for part in match.group(1).split("."))
@@ -52,11 +52,20 @@ def _get_json(url: str) -> dict[str, Any]:
             data = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
-            raise UpdateError("No published GitHub Release was found.") from exc
+            if not os.environ.get("UNIKEY_GITHUB_TOKEN", "").strip():
+                raise UpdateError(
+                    "GitHub returned 404. This repository is private: set "
+                    "UNIKEY_GITHUB_TOKEN to a read-only token with access "
+                    "to this repository, or publish releases from a public repository."
+                ) from exc
+            raise UpdateError(
+                "GitHub returned 404. Check that a Release exists and that "
+                "UNIKEY_GITHUB_TOKEN has access to this private repository."
+            ) from exc
         if exc.code in (401, 403):
             raise UpdateError(
-                "GitHub denied access. Check repository visibility and "
-                "UNIKEY_GITHUB_TOKEN if the repository is private."
+                "GitHub denied access. Check UNIKEY_GITHUB_TOKEN permissions "
+                "and the token's access to this repository."
             ) from exc
         raise UpdateError(f"GitHub request failed: HTTP {exc.code}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -94,18 +103,26 @@ def check_latest_release() -> dict[str, Any] | None:
             f"Release {tag} must include {ASSET_NAME} and "
             f"{ASSET_NAME}.sha256."
         )
+    installer_url = installer.get("url")
+    checksum_url = checksum.get("url")
+    for asset_url in (installer_url, checksum_url):
+        parsed = urlparse(str(asset_url or ""))
+        if parsed.scheme != "https" or parsed.netloc != "api.github.com":
+            raise UpdateError("GitHub returned an unexpected release asset URL.")
     return {
         "version": tag,
         "name": release.get("name") or tag,
         "notes": release.get("body") or "No release notes.",
         "html_url": release.get("html_url", ""),
-        "installer_url": installer.get("browser_download_url"),
-        "checksum_url": checksum.get("browser_download_url"),
+        "installer_url": installer_url,
+        "checksum_url": checksum_url,
     }
 
 
 def _download(url: str, destination: Path) -> None:
-    request = urllib.request.Request(url, headers=_headers())
+    request = urllib.request.Request(
+        url, headers=_headers("application/octet-stream")
+    )
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
             with destination.open("wb") as output:

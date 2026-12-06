@@ -8,11 +8,12 @@ py -3 -m pip install pyinstaller
 py -3 -m PyInstaller ^
   --noconfirm ^
   --clean ^
+  --onefile ^
   --windowed ^
-  --name UNIKEY-Versionold ^
+  --name UNIKEY-Setup ^
   --paths app ^
   app\main.py
 
 echo.
-echo Build complete. Output: dist\UNIKEY-Versionold\
+echo Build complete. Output: dist\UNIKEY-Setup.exe
 pause

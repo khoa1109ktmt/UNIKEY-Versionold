@@ -2,19 +2,25 @@
 
 UNIKEY is a Windows desktop companion for **The Isle: Evrima**.
 
-## Rebuilt project scope
-- Dark desktop interface with Dashboard, Servers, Dino Field Guide, Settings and Updates.
-- Launches The Isle through its supported Steam URI (App ID 376210).
-- Opens the game's supported server-browser help and explains how to use the in-game Official/Unofficial filters.
-- Saves local companion settings under the current user's application data directory.
-- Checks private GitHub Releases and verifies downloaded installer SHA-256.
-- Builds a Windows one-file GUI executable with PyInstaller.
+## Features
+- Dark desktop UI with Dashboard, Servers, 500 m Dino Radar, Dino Field Guide, Settings and Updates.
+- Launches The Isle through the supported Steam URI (App ID 376210).
+- Server-browser guidance using the game's supported in-game browser.
+- Local settings stored in the current user's application data directory.
+- JSON telemetry import and a top-down 500 m radar for coordinates supplied by a server-approved mod/API/export.
+- 3D distance filtering, nearest-first sorting, input validation and unit tests.
+- Private GitHub Releases updater with SHA-256 verification.
+- Windows one-file GUI executable build through PyInstaller.
 
-## Server discovery limitation
-The in-game server browser is the authoritative live server directory. UNIKEY does not claim to enumerate all Evrima sessions because a stable, documented public endpoint for the complete EOS-backed player-facing server list has not been verified here. It will not fabricate server results or scrape undocumented private endpoints.
+## Important: what the radar does and does not do
+The radar visualizes coordinate data that the user explicitly imports from an authorized telemetry source. It is a standalone companion visualization. It does **not** discover live dinos by itself, read or write The Isle process memory, inject into the game, reverse engineer private server protocols, bypass anti-cheat, or draw outlines over the game window. No live coordinate API has been verified or bundled, so sample data is only a demonstration.
 
-## ESP data prototype\n- `app/esp.py` provides a tested 3D, 500-metre radius filter for dino coordinates supplied by an explicitly authorized telemetry/mod/API source.\n- This is a data-processing component only: it does not acquire live game coordinates, draw an in-game outline, or claim to be a functioning live ESP without such a permitted source.\n\n## Multiplayer integrity boundary
-This companion does not inject into The Isle, read or write game memory, bypass anti-cheat, draw live player/dinosaur ESP, or automate aiming/attacks. The Dino Field Guide is reference information only.
+The in-game server browser remains the authoritative live server directory. UNIKEY does not claim to enumerate every Evrima session through undocumented endpoints.
+
+## Telemetry JSON format
+Choose a JSON file from the **DINO RADAR** tab. Coordinates must use the same metre-based local coordinate system and the same origin. The radar uses X/Z for its top-down display and the 3D filter also accounts for Y.
+
+See [examples/authorized_feed.sample.json](examples/authorized_feed.sample.json) for a sample. Replace the sample coordinates with data exported by a source you are authorized to use.
 
 ## Run from source
 Requires Python 3.10+:
@@ -30,9 +36,9 @@ Run `BUILD_EXE_WINDOWS.bat`. Output: `dist/UNIKEY-Setup.exe`.
 The repository is private. To check private releases, create a fine-grained token scoped only to this repository with **Contents: Read-only**, then set `UNIKEY_GITHUB_TOKEN` in the Windows environment. Never embed or commit the token.
 
 ## CI and releases
-- Pushes and pull requests run Python compilation and unit tests.
+- Pull requests to `main` run Python compilation and unit tests.
 - Pushing a `v*` tag triggers the Windows release workflow, which attaches `UNIKEY-Setup.exe` and its SHA-256 sidecar.
-- The updater downloads and verifies the file; the user runs the installer manually.
+- The updater downloads and verifies the file; the user runs it manually.
 
 ## Local data
 Settings: `%APPDATA%\UNIKEY-Versionold\settings.json` on Windows.

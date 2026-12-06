@@ -2,7 +2,7 @@ name: Python validation
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/**" ]
   pull_request:
     branches: [ "main" ]
 
@@ -20,4 +20,6 @@ jobs:
       - name: Compile Python files
         run: python -m compileall -q app tests
       - name: Run unit tests
+        env:
+          PYTHONPATH: app
         run: python -m unittest discover -s tests -v

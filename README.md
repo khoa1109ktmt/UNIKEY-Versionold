@@ -13,7 +13,7 @@ UNIKEY is a Windows desktop companion for **The Isle: Evrima**.
 ## Server discovery limitation
 The in-game server browser is the authoritative live server directory. UNIKEY does not claim to enumerate all Evrima sessions because a stable, documented public endpoint for the complete EOS-backed player-facing server list has not been verified here. It will not fabricate server results or scrape undocumented private endpoints.
 
-## Multiplayer integrity boundary
+## ESP data prototype\n- `app/esp.py` provides a tested 3D, 500-metre radius filter for dino coordinates supplied by an explicitly authorized telemetry/mod/API source.\n- This is a data-processing component only: it does not acquire live game coordinates, draw an in-game outline, or claim to be a functioning live ESP without such a permitted source.\n\n## Multiplayer integrity boundary
 This companion does not inject into The Isle, read or write game memory, bypass anti-cheat, draw live player/dinosaur ESP, or automate aiming/attacks. The Dino Field Guide is reference information only.
 
 ## Run from source

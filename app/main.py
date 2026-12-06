@@ -179,13 +179,15 @@ class UnikeyApp(tk.Tk):
         canvas.create_text(cx+12, cy+12, text="YOU", fill="#f4f4f5", anchor="nw",
                            font=("Segoe UI", 8, "bold"))
         if not self.feed_dinos:
-            canvas.create_text(cx, cy-radius_px-20, text="WAITING FOR AUTHORIZED TELEMETRY",
+            empty_message = ("No dino records in the selected feed."
+                             if self.feed_path else "WAITING FOR AUTHORIZED TELEMETRY")
+            canvas.create_text(cx, cy-radius_px-20, text=empty_message,
                                fill="#a1a1aa", font=("Segoe UI", 9, "bold"))
             return
         nearby = filter_dinos_within_radius(self.feed_dinos, self.feed_origin, radius_m)
         scale = radius_px / radius_m
         for dino, distance in nearby:
-            px = cx + dino.x * 0 + (dino.x - self.feed_origin[0]) * scale
+            px = cx + (dino.x - self.feed_origin[0]) * scale
             py = cy - (dino.z - self.feed_origin[2]) * scale
             canvas.create_rectangle(px-5, py-5, px+5, py+5,
                                     outline="#54d6a0", width=2)
@@ -261,6 +263,8 @@ class UnikeyApp(tk.Tk):
             self.after(0, self._update_result, release, None)
         except UpdateError as exc:
             self.after(0, self._update_result, None, str(exc))
+        except Exception as exc:
+            self.after(0, self._update_result, None, f"Unexpected update error: {exc}")
 
     def _update_result(self, release: dict | None, error: str | None) -> None:
         self.update_button.configure(state="normal")

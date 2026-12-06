@@ -1,58 +1,38 @@
-# UNIKEY Versionold
+# UNIKEY — The Isle Evrima Companion
 
-Windows 10/11 desktop companion application.
+UNIKEY is a Windows desktop companion for **The Isle: Evrima**.
 
-## Features
-- Dark/red desktop interface.
-- Player and creature notes entered by the user, saved locally on this computer.
-- Distance calculator using manually entered coordinates.
-- GitHub Releases update checker with SHA-256 verification.
-- GitHub Actions validation and automated Windows release builds.
+## Rebuilt project scope
+- Dark desktop interface with Dashboard, Servers, Dino Field Guide, Settings and Updates.
+- Launches The Isle through its supported Steam URI (App ID 376210).
+- Opens the game's supported server-browser help and explains how to use the in-game Official/Unofficial filters.
+- Saves local companion settings under the current user's application data directory.
+- Checks private GitHub Releases and verifies downloaded installer SHA-256.
+- Builds a Windows one-file GUI executable with PyInstaller.
 
-This project does not read or modify game memory, inject into a game process, bypass anti-cheat, or provide live in-game ESP.
+## Server discovery limitation
+The in-game server browser is the authoritative live server directory. UNIKEY does not claim to enumerate all Evrima sessions because a stable, documented public endpoint for the complete EOS-backed player-facing server list has not been verified here. It will not fabricate server results or scrape undocumented private endpoints.
 
-## Requirements
-- Python 3.10+
-- Windows 10/11 for packaging and running the Windows build.
+## Multiplayer integrity boundary
+This companion does not inject into The Isle, read or write game memory, bypass anti-cheat, draw live player/dinosaur ESP, or automate aiming/attacks. The Dino Field Guide is reference information only.
 
 ## Run from source
+Requires Python 3.10+:
 ```bash
+python -m pip install -r requirements.txt
 python app/main.py
 ```
 
-## Build locally
-Run `BUILD_EXE_WINDOWS.bat` on Windows. The script creates `dist/UNIKEY-Setup.exe`.
+## Build on Windows
+Run `BUILD_EXE_WINDOWS.bat`. Output: `dist/UNIKEY-Setup.exe`.
 
-## Private repository update access
-This repository is Private. The desktop app cannot use the GitHub connection from ChatGPT; it needs a token supplied by the person running the app.
+## Private GitHub updater
+The repository is private. To check private releases, create a fine-grained token scoped only to this repository with **Contents: Read-only**, then set `UNIKEY_GITHUB_TOKEN` in the Windows environment. Never embed or commit the token.
 
-1. Create a fine-grained Personal Access Token in GitHub Settings.
-2. Restrict repository access to `UNIKEY-Versionold`.
-3. Grant only **Contents: Read-only** permission.
-4. On Windows, set the environment variable `UNIKEY_GITHUB_TOKEN` to that token, then restart UNIKEY.
-
-Never commit the token, paste it into source code, or send it in chat. Anyone who does not have access to this private repository cannot download its private releases through the updater.
-
-## Automated Windows releases
-The repository includes:
-- `.github/workflows/ci.yml`: compiles Python files and runs unit tests on pushes to `main` and pull requests.
-- `.github/workflows/release.yml`: builds the Windows executable when a version tag matching `v*` is pushed, then publishes a GitHub Release.
-
-To publish the first release, create and push a tag from a local clone:
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-The release workflow attaches:
-- `UNIKEY-Setup.exe`
-- `UNIKEY-Setup.exe.sha256`
-
-The app checks the latest release at startup. A downloaded update is verified and saved locally; the user must close UNIKEY and run the downloaded executable manually. SHA-256 detects a mismatch against the published checksum; it does not independently prove who published the release.
+## CI and releases
+- Pushes and pull requests run Python compilation and unit tests.
+- Pushing a `v*` tag triggers the Windows release workflow, which attaches `UNIKEY-Setup.exe` and its SHA-256 sidecar.
+- The updater downloads and verifies the file; the user runs the installer manually.
 
 ## Local data
-Notes are stored in:
-`%APPDATA%\UNIKEY-Versionold\notes.json`
-
-## Configuration
-The repository is configured in `app/updater.py`. Change `GITHUB_OWNER` and `GITHUB_REPO` only if the repository is renamed.
+Settings: `%APPDATA%\UNIKEY-Versionold\settings.json` on Windows.

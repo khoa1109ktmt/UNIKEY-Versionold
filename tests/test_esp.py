@@ -26,5 +26,5 @@ class EspDataTests(unittest.TestCase):
             filter_dinos_within_radius([], (0, 0, 0), -1)
 
 
-if __ (name) == "__main__":
+if __name__ == "__main__":
     unittest.main()
